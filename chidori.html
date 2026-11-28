@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rasengan + Chidori</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #cdf; font-family: system-ui, sans-serif; overflow: hidden; }
+  #stage { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+  canvas { max-width: 100%; max-height: 100%; transform: scaleX(-1); background: #000; }
+  #hud { position: fixed; left: 12px; top: 12px; right: 12px; font-size: 15px; text-shadow: 0 0 6px #08f, 0 0 3px #000; }
+  video.src { position: fixed; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="out" width="720" height="1280"></canvas></div>
+<div id="hud">Starting…</div>
+<video id="cam" class="src" playsinline muted autoplay></video>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils@0.3.1675466124/drawing_utils.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js" crossorigin="anonymous"></script>
+<script>
+const canvas = document.getElementById("out");
+const ctx = canvas.getContext("2d");
+const cam = document.getElementById("cam");
+const hud = document.getElementById("hud");
+function say(m) { hud.textContent = m; }
+window.addEventListener("error", e => say("Error: " + e.message));
+window.addEventListener("unhandledrejection", e => say("Error: " + ((e.reason && e.reason.message) || e.reason)));
+
+// MediaPipe label "Right" = your LEFT hand (camera is not mirrored). Left hand = Rasengan.
+const RASENGAN_LABEL = "Right";
+
+const states = {};
+let last = performance.now();
+
+function getState(label) {
+  if (!states[label]) states[label] = { charge: 0, open: false, pos: null, seen: false };
+  return states[label];
+}
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+function palmRatio(lm) {
+  const pairs = [[8, 5], [12, 9], [16, 13], [20, 17]];
+  let sum = 0;
+  for (const [tip, knuckle] of pairs) sum += dist(lm[tip], lm[0]) / dist(lm[knuckle], lm[0]);
+  return sum / pairs.length;
+}
+
+function drawRasengan(x, y, r, a, t) {
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  ctx.globalAlpha = a;
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, "rgba(255,255,255,1)");
+  g.addColorStop(0.35, "rgba(120,200,255,.9)");
+  g.addColorStop(1, "rgba(0,100,255,0)");
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  ctx.lineWidth = Math.max(1, r * 0.03);
+  ctx.strokeStyle = "rgba(200,235,255,.8)";
+  for (let i = 0; i < 14; i++) {
+    const ang = t * 6 + i * 0.45;
+    ctx.beginPath();
+    for (let k = 0; k <= 24; k++) {
+      const rr = (k / 24) * r * 0.95;
+      const aa = ang + k * 0.22;
+      const px = x + Math.cos(aa) * rr, py = y + Math.sin(aa) * rr;
+      k ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function bolt(x, y, len, angle, width) {
+  const segs = 7;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  for (let i = 1; i
